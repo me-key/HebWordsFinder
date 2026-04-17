@@ -1,7 +1,28 @@
 {
   "permissions": {
     "allow": [
-      "Bash(git config *)"
+      "Bash(git config *)",
+      "Bash(git -C /home/mickey/Work/Claude_temp/HebWordsFinder log --oneline -5)",
+      "Bash(git -C /home/mickey/Work/Claude_temp/HebWordsFinder status)",
+      "Bash(flutter --version)",
+      "Bash(git -C /home/mickey/Work/Claude_temp/HebWordsFinder show --stat)",
+      "Bash(/home/mickey/Work/flutter/bin/flutter create *)",
+      "Bash(/home/mickey/Work/flutter/bin/flutter pub *)",
+      "Bash(/home/mickey/Work/flutter/bin/flutter analyze *)",
+      "Bash(convert --version)",
+      "Bash(inkscape --version)",
+      "Bash(python3 -c \"from PIL import Image; print\\('PIL ok'\\)\")",
+      "Bash(python3 -c \"import cairo; print\\('cairo ok'\\)\")",
+      "Bash(python3 -c \"import cairosvg; print\\('cairosvg ok'\\)\")",
+      "Bash(npm list *)",
+      "Bash(node -e \"require\\('sharp'\\); console.log\\('sharp ok'\\)\")",
+      "Bash(node -e \"require\\('canvas'\\); console.log\\('canvas ok'\\)\")",
+      "Bash(pip3 install *)",
+      "Bash(python3 -c \"import sys; sys.path.insert\\(0, '/usr/lib/python3/dist-packages'\\); from PIL import Image, ImageDraw, ImageFont; print\\('ok'\\)\")",
+      "Bash(python3 -c \"from PIL import Image; print\\('ok'\\)\")",
+      "Bash(python3 -m venv /tmp/iconenv)",
+      "Bash(/tmp/iconenv/bin/pip install *)",
+      "Bash(/tmp/iconenv/bin/python -c \"from PIL import Image; print\\('ok'\\)\")"
     ]
   }
 }
