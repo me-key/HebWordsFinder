@@ -5,12 +5,14 @@ class ResultsList extends StatelessWidget {
   final List<String> results;
   final bool hasQuery;
   final SearchMode mode;
+  final bool anagramIndexReady;
 
   const ResultsList({
     super.key,
     required this.results,
     required this.hasQuery,
     required this.mode,
+    required this.anagramIndexReady,
   });
 
   String _emptyHint() {
@@ -21,12 +23,35 @@ class ResultsList extends StatelessWidget {
         return 'הכנס אותיות כדי למצוא מילים המתחילות בהן';
       case SearchMode.pattern:
         return 'הכנס תבנית — השתמש ב־. למקום אות לא ידועה\nדוגמה: ש.ל.ם';
+      case SearchMode.anagram:
+        return 'הכנס אותיות כדי למצוא מילים המשתמשות בדיוק באותן אותיות';
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    if (mode == SearchMode.anagram && !anagramIndexReady) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(
+                'בונה אינדקס אנגרמות...',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     if (!hasQuery) {
       return Center(

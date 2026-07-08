@@ -13,30 +13,38 @@ class ModeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<SearchMode>(
-      segments: const [
-        ButtonSegment(
-          value: SearchMode.contains,
-          label: Text('מכיל'),
-          icon: Icon(Icons.shuffle),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: SegmentedButton<SearchMode>(
+        segments: const [
+          ButtonSegment(
+            value: SearchMode.pattern,
+            label: Text('תבנית'),
+            icon: Icon(Icons.pattern),
+          ),
+          ButtonSegment(
+            value: SearchMode.anagram,
+            label: Text('אנגרמה'),
+            icon: Icon(Icons.swap_horiz),
+          ),
+          ButtonSegment(
+            value: SearchMode.contains,
+            label: Text('מכיל'),
+            icon: Icon(Icons.shuffle),
+          ),
+          ButtonSegment(
+            value: SearchMode.prefix,
+            label: Text('מתחיל ב'),
+            icon: Icon(Icons.start),
+          ),
+        ],
+        selected: {selected},
+        onSelectionChanged: (Set<SearchMode> newSelection) {
+          onChanged(newSelection.first);
+        },
+        style: ButtonStyle(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-        ButtonSegment(
-          value: SearchMode.prefix,
-          label: Text('מתחיל ב'),
-          icon: Icon(Icons.start),
-        ),
-        ButtonSegment(
-          value: SearchMode.pattern,
-          label: Text('תבנית'),
-          icon: Icon(Icons.pattern),
-        ),
-      ],
-      selected: {selected},
-      onSelectionChanged: (Set<SearchMode> newSelection) {
-        onChanged(newSelection.first);
-      },
-      style: ButtonStyle(
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     );
   }

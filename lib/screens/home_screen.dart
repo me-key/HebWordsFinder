@@ -13,9 +13,11 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<String> _allWords = [];
   List<String> _results = [];
-  SearchMode _mode = SearchMode.contains;
+  SearchMode _mode = SearchMode.pattern;
   final TextEditingController _controller = TextEditingController();
   bool _loading = true;
+  bool _anagramIndexReady = false;
+  bool _treatFinalsAsRegular = false;
 
   @override
   void initState() {
@@ -37,18 +39,44 @@ class _HomeScreenState extends State<HomeScreen> {
       _allWords = words;
       _loading = false;
     });
+
+    // Build the anagram index in the background; other modes work meanwhile.
+    await DictionaryService.prepareAnagramIndex(words);
+    if (!mounted) return;
+    setState(() {
+      _anagramIndexReady = true;
+      if (_mode == SearchMode.anagram) {
+        _results = _search();
+      }
+    });
+  }
+
+  List<String> _search() {
+    return DictionaryService.search(
+      _allWords,
+      _controller.text,
+      _mode,
+      treatFinalsAsRegular: _treatFinalsAsRegular,
+    );
   }
 
   void _onQueryChanged() {
     setState(() {
-      _results = DictionaryService.search(_allWords, _controller.text, _mode);
+      _results = _search();
     });
   }
 
   void _onModeChanged(SearchMode mode) {
     setState(() {
       _mode = mode;
-      _results = DictionaryService.search(_allWords, _controller.text, _mode);
+      _results = _search();
+    });
+  }
+
+  void _onTreatFinalsChanged(bool value) {
+    setState(() {
+      _treatFinalsAsRegular = value;
+      _results = _search();
     });
   }
 
@@ -93,6 +121,32 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
 
+                // Treat final letters as regular letters
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: InkWell(
+                      onTap: () => _onTreatFinalsChanged(!_treatFinalsAsRegular),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            value: _treatFinalsAsRegular,
+                            onChanged: (value) =>
+                                _onTreatFinalsChanged(value ?? false),
+                          ),
+                          const Expanded(
+                            child: Text(
+                              'התייחס לאותיות סופיות כרגילות ',
+                              textAlign: TextAlign.right,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
                 // Search input
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -105,7 +159,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     decoration: InputDecoration(
                       hintText: _mode == SearchMode.pattern
                           ? 'דוגמה: ש.ל.ם'
-                          : 'הכנס אותיות...',
+                          : _mode == SearchMode.anagram
+                              ? 'הכנס אותיות לערבוב...'
+                              : 'הכנס אותיות...',
                       hintTextDirection: TextDirection.rtl,
                       prefixIcon: const Icon(Icons.search),
                       suffixIcon: hasQuery
@@ -144,6 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     results: _results,
                     hasQuery: hasQuery,
                     mode: _mode,
+                    anagramIndexReady: _anagramIndexReady,
                   ),
                 ),
               ],
