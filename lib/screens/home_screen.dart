@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/dictionary_service.dart';
+import '../widgets/banner_ad_widget.dart';
 import '../widgets/mode_selector.dart';
 import '../widgets/results_list.dart';
 
@@ -202,6 +203,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     mode: _mode,
                     anagramIndexReady: _anagramIndexReady,
                   ),
+                ),
+
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 4),
+                  child: BannerAdWidget(),
                 ),
               ],
             ),

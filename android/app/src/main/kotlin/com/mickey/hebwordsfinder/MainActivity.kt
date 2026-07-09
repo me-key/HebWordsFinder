@@ -1,4 +1,4 @@
-package com.mickeys.heb_words_finder
+package com.mickey.hebwordsfinder
 
 import io.flutter.embedding.android.FlutterActivity
 
