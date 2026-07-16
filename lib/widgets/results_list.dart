@@ -5,6 +5,8 @@ class ResultsList extends StatelessWidget {
   final List<String> results;
   final bool hasQuery;
   final SearchMode mode;
+  final AppLanguage language;
+  final bool wordsLoaded;
   final bool anagramIndexReady;
 
   const ResultsList({
@@ -12,25 +14,59 @@ class ResultsList extends StatelessWidget {
     required this.results,
     required this.hasQuery,
     required this.mode,
+    required this.language,
+    required this.wordsLoaded,
     required this.anagramIndexReady,
   });
+
+  bool get _isHebrew => language == AppLanguage.hebrew;
 
   String _emptyHint() {
     switch (mode) {
       case SearchMode.contains:
-        return 'הכנס אותיות כדי למצוא מילים המכילות אותן';
+        return _isHebrew
+            ? 'הכנס אותיות כדי למצוא מילים המכילות אותן'
+            : 'Enter letters to find words containing them';
       case SearchMode.prefix:
-        return 'הכנס אותיות כדי למצוא מילים המתחילות בהן';
+        return _isHebrew
+            ? 'הכנס אותיות כדי למצוא מילים המתחילות בהן'
+            : 'Enter letters to find words starting with them';
       case SearchMode.pattern:
-        return 'הכנס תבנית — השתמש ב־. למקום אות לא ידועה\nדוגמה: ש.ל.ם';
+        return _isHebrew
+            ? 'הכנס תבנית — השתמש ב־. למקום אות לא ידועה\nדוגמה: ש.ל.ם'
+            : 'Enter a pattern — use . for an unknown letter\nExample: c.t';
       case SearchMode.anagram:
-        return 'הכנס אותיות כדי למצוא מילים המשתמשות בדיוק באותן אותיות';
+        return _isHebrew
+            ? 'הכנס אותיות כדי למצוא מילים המשתמשות בדיוק באותן אותיות'
+            : 'Enter letters to find words using exactly those letters';
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final textAlign = _isHebrew ? TextAlign.right : TextAlign.left;
+
+    if (!wordsLoaded) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(
+                _isHebrew ? 'טוען מילון...' : 'Loading dictionary...',
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     if (mode == SearchMode.anagram && !anagramIndexReady) {
       return Center(
@@ -42,7 +78,7 @@ class ResultsList extends StatelessWidget {
               const CircularProgressIndicator(),
               const SizedBox(height: 16),
               Text(
-                'בונה אינדקס אנגרמות...',
+                _isHebrew ? 'בונה אינדקס אנגרמות...' : 'Building anagram index...',
                 style: theme.textTheme.bodyLarge?.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                 ),
@@ -82,7 +118,7 @@ class ResultsList extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'לא נמצאו מילים',
+                _isHebrew ? 'לא נמצאו מילים' : 'No words found',
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                 ),
@@ -102,7 +138,7 @@ class ResultsList extends StatelessWidget {
           contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           title: Text(
             results[index],
-            textAlign: TextAlign.right,
+            textAlign: textAlign,
             style: theme.textTheme.titleMedium?.copyWith(
               fontSize: 20,
               fontWeight: FontWeight.w500,

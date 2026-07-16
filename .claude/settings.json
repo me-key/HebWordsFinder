@@ -2,7 +2,11 @@
   "permissions": {
     "allow": [
       "Bash(flutter build *)",
-      "Bash(git add *)"
+      "Bash(git add *)",
+      "Bash(grep -c '^\"[a-zA-Z]*\"$' /home/mickey/Work/Claude_temp/HebWordsFinder/assets/words_en.csv)",
+      "Bash(grep -vc '^\"[a-zA-Z]*\"$' /home/mickey/Work/Claude_temp/HebWordsFinder/assets/words_en.csv)",
+      "Bash(python3 -)",
+      "Bash(flutter test *)"
     ]
   }
 }

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 enum SearchMode { contains, prefix, pattern, anagram }
 
+enum AppLanguage { hebrew, english }
+
 const Map<String, String> _finalLetterEquivalents = {
   'ן': 'נ',
   'ם': 'מ',
@@ -11,7 +13,7 @@ const Map<String, String> _finalLetterEquivalents = {
   'ף': 'פ',
 };
 
-/// Maps final letters (ן ם ץ ך ף) to their regular counterparts.
+/// Maps final letters (ן ם ץ ך ף) to their regular counterparts. Hebrew only.
 String _normalizeFinals(String s) {
   final buffer = StringBuffer();
   for (final ch in s.split('')) {
@@ -20,11 +22,39 @@ String _normalizeFinals(String s) {
   return buffer.toString();
 }
 
-/// Precomputed search data: sorted-letters -> words indexes (one keyed on the
-/// raw word, one with final letters normalized) plus the normalized form of
-/// every word, aligned by index with the original word list. Top-level so it
-/// can run via [compute] in a background isolate without blocking the UI
-/// thread, and so none of this needs recomputing on every keystroke.
+List<String> _parseHebrewWords(String raw) {
+  return raw
+      .split('\n')
+      .map((w) => w.trim())
+      .where((w) => w.isNotEmpty)
+      .toList();
+}
+
+final RegExp _alphaOnly = RegExp(r'^[A-Za-z]+$');
+
+/// Parses the English wordlist: one quoted entry per line. Drops entries
+/// that aren't plain alphabetic words (numbers, abbreviations like "&c",
+/// hyphenated/compound forms), lowercases, and dedupes.
+List<String> _parseEnglishWords(String raw) {
+  final seen = <String>{};
+  final result = <String>[];
+  for (final line in raw.split('\n')) {
+    final trimmed = line.trim();
+    if (trimmed.isEmpty) continue;
+    final word = trimmed.length >= 2 && trimmed.startsWith('"') && trimmed.endsWith('"')
+        ? trimmed.substring(1, trimmed.length - 1)
+        : trimmed;
+    if (!_alphaOnly.hasMatch(word)) continue;
+    final lower = word.toLowerCase();
+    if (seen.add(lower)) result.add(lower);
+  }
+  return result;
+}
+
+/// Precomputed search data for one language: sorted-letters -> words indexes
+/// (one keyed on the raw word, one with Hebrew final letters normalized) plus
+/// the normalized form of every word, aligned by index with the word list.
+/// Top-level so it can run via [compute] in a background isolate.
 class _SearchIndexes {
   _SearchIndexes(this.rawAnagram, this.normalizedAnagram, this.normalizedWords);
 
@@ -51,65 +81,73 @@ _SearchIndexes _buildSearchIndexes(List<String> words) {
 }
 
 class DictionaryService {
-  static List<String>? _indexSource;
-  static Map<String, List<String>>? _anagramIndex;
-  static Map<String, List<String>>? _anagramIndexNormalized;
-  static List<String>? _normalizedWords;
+  static final Map<AppLanguage, Map<String, List<String>>> _anagramIndex = {};
+  static final Map<AppLanguage, Map<String, List<String>>> _anagramIndexNormalized = {};
+  static final Map<AppLanguage, List<String>> _normalizedWords = {};
 
-  /// Whether the background-built indexes are ready for this word list.
-  static bool isAnagramIndexReady(List<String> words) =>
-      identical(_indexSource, words) && _anagramIndex != null;
+  /// Whether the background-built indexes are ready for this language.
+  static bool isIndexReady(AppLanguage language) => _anagramIndex.containsKey(language);
 
-  /// Builds the anagram indexes and the normalized-word cache in a
-  /// background isolate, so it never blocks the UI thread. Other search
+  /// Builds the anagram indexes and the normalized-word cache for [language]
+  /// in a background isolate, so it never blocks the UI thread. Other search
   /// modes remain usable while this runs.
-  static Future<void> prepareAnagramIndex(List<String> words) async {
+  static Future<void> prepareIndex(AppLanguage language, List<String> words) async {
     final indexes = await compute(_buildSearchIndexes, words);
-    _indexSource = words;
-    _anagramIndex = indexes.rawAnagram;
-    _anagramIndexNormalized = indexes.normalizedAnagram;
-    _normalizedWords = indexes.normalizedWords;
+    _anagramIndex[language] = indexes.rawAnagram;
+    _anagramIndexNormalized[language] = indexes.normalizedAnagram;
+    _normalizedWords[language] = indexes.normalizedWords;
   }
 
-  static Future<List<String>> loadWords() async {
-    final raw = await rootBundle.loadString('assets/words_he.txt');
-    return raw
-        .split('\n')
-        .map((w) => w.trim())
-        .where((w) => w.isNotEmpty)
-        .toList();
+  static Future<List<String>> loadWords(AppLanguage language) async {
+    final assetPath = language == AppLanguage.hebrew
+        ? 'assets/words_he.txt'
+        : 'assets/words_en.csv';
+    final raw = await rootBundle.loadString(assetPath);
+    return language == AppLanguage.hebrew
+        ? compute(_parseHebrewWords, raw)
+        : compute(_parseEnglishWords, raw);
   }
 
   /// Words to compare against, aligned by index with [words]. Uses the
   /// precomputed cache when available so finals normalization never has to
   /// re-run on every keystroke; falls back to computing on the fly only for
   /// the brief window before the background index finishes.
-  static List<String> _comparisonWords(List<String> words, bool treatFinalsAsRegular) {
-    if (!treatFinalsAsRegular) return words;
-    if (identical(_indexSource, words) && _normalizedWords != null) {
-      return _normalizedWords!;
-    }
+  static List<String> _comparisonWords(
+    AppLanguage language,
+    List<String> words,
+    bool treatFinalsAsRegular,
+  ) {
+    final needsNormalization = language == AppLanguage.hebrew && treatFinalsAsRegular;
+    if (!needsNormalization) return words;
+    final cached = _normalizedWords[language];
+    if (cached != null && cached.length == words.length) return cached;
     return words.map(_normalizeFinals).toList();
   }
 
-  /// Returns all words matching [query] under the given [mode]. When
-  /// [treatFinalsAsRegular] is true, final letters (ן ם ץ ך ף) are treated as
-  /// equivalent to their regular counterparts (נ מ צ כ פ) on both sides of
-  /// the comparison, so e.g. querying "שפנ" also matches "שפן".
+  /// Returns all words matching [query] under the given [mode] for
+  /// [language]. When [treatFinalsAsRegular] is true (Hebrew only), final
+  /// letters (ן ם ץ ך ף) are treated as equivalent to their regular
+  /// counterparts (נ מ צ כ פ) on both sides of the comparison, so e.g.
+  /// querying "שפנ" also matches "שפן". English queries are matched
+  /// case-insensitively.
   static List<String> search(
     List<String> words,
     String query,
     SearchMode mode, {
+    required AppLanguage language,
     bool treatFinalsAsRegular = false,
   }) {
     final q = query.trim();
     if (q.isEmpty) return [];
 
-    final effectiveQuery = treatFinalsAsRegular ? _normalizeFinals(q) : q;
+    final normalizeFinals = language == AppLanguage.hebrew && treatFinalsAsRegular;
+    final effectiveQuery = language == AppLanguage.english
+        ? q.toLowerCase()
+        : (normalizeFinals ? _normalizeFinals(q) : q);
 
     switch (mode) {
       case SearchMode.prefix:
-        final compareWords = _comparisonWords(words, treatFinalsAsRegular);
+        final compareWords = _comparisonWords(language, words, treatFinalsAsRegular);
         final result = <String>[];
         for (var i = 0; i < words.length; i++) {
           if (compareWords[i].startsWith(effectiveQuery)) result.add(words[i]);
@@ -120,7 +158,7 @@ class DictionaryService {
         // Word must contain every letter in the query (respecting multiplicity).
         // Spaces in the query are treated as letter separators and ignored.
         final letters = effectiveQuery.replaceAll(' ', '').split('');
-        final compareWords = _comparisonWords(words, treatFinalsAsRegular);
+        final compareWords = _comparisonWords(language, words, treatFinalsAsRegular);
         final result = <String>[];
         for (var i = 0; i < words.length; i++) {
           final remaining = compareWords[i].split('');
@@ -138,11 +176,11 @@ class DictionaryService {
         return result;
 
       case SearchMode.pattern:
-        // '_' matches exactly one Hebrew letter; everything else is literal.
+        // '.' matches exactly one letter; everything else is literal.
         final regexStr =
             '^${effectiveQuery.split('').map((c) => c == '.' ? '.' : RegExp.escape(c)).join('')}\$';
         final regex = RegExp(regexStr);
-        final compareWords = _comparisonWords(words, treatFinalsAsRegular);
+        final compareWords = _comparisonWords(language, words, treatFinalsAsRegular);
         final result = <String>[];
         for (var i = 0; i < words.length; i++) {
           if (regex.hasMatch(compareWords[i])) result.add(words[i]);
@@ -151,9 +189,11 @@ class DictionaryService {
 
       case SearchMode.anagram:
         // Word must use exactly the same letters as the query, no more, no less.
-        if (!isAnagramIndexReady(words)) return const [];
+        if (!isIndexReady(language)) return const [];
         final key = (effectiveQuery.replaceAll(' ', '').split('')..sort()).join();
-        final index = treatFinalsAsRegular ? _anagramIndexNormalized! : _anagramIndex!;
+        final index = normalizeFinals
+            ? _anagramIndexNormalized[language]!
+            : _anagramIndex[language]!;
         return index[key] ?? const [];
     }
   }
