@@ -27,6 +27,13 @@ class ModeSelector extends StatelessWidget {
     }
   }
 
+  Widget _segmentLabel(SearchMode mode) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(_label(mode), maxLines: 1, softWrap: false),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textDirection =
@@ -37,22 +44,22 @@ class ModeSelector extends StatelessWidget {
         segments: [
           ButtonSegment(
             value: SearchMode.pattern,
-            label: Text(_label(SearchMode.pattern)),
+            label: _segmentLabel(SearchMode.pattern),
             icon: const Icon(Icons.pattern),
           ),
           ButtonSegment(
             value: SearchMode.anagram,
-            label: Text(_label(SearchMode.anagram)),
+            label: _segmentLabel(SearchMode.anagram),
             icon: const Icon(Icons.swap_horiz),
           ),
           ButtonSegment(
             value: SearchMode.contains,
-            label: Text(_label(SearchMode.contains)),
+            label: _segmentLabel(SearchMode.contains),
             icon: const Icon(Icons.shuffle),
           ),
           ButtonSegment(
             value: SearchMode.prefix,
-            label: Text(_label(SearchMode.prefix)),
+            label: _segmentLabel(SearchMode.prefix),
             icon: const Icon(Icons.start),
           ),
         ],
