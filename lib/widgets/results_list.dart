@@ -33,7 +33,7 @@ class ResultsList extends StatelessWidget {
             : 'Enter letters to find words starting with them';
       case SearchMode.pattern:
         return _isHebrew
-            ? 'הכנס תבנית — השתמש ב־. למקום אות לא ידועה\nדוגמה: ש.ל.ם'
+            ? 'הכנס תבנית - השתמש ב . במקום אות לא ידועה\nדוגמה: ש.ל.ם'
             : 'Enter a pattern — use . for an unknown letter\nExample: c.t';
       case SearchMode.anagram:
         return _isHebrew
